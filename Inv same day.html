@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>WMS Executive - Control de Pedidos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+</head>
+<body class="bg-slate-100 font-sans text-slate-800">
+
+    <header class="bg-slate-900 text-white p-4 shadow-2xl">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <span class="material-icons text-blue-400">precision_manufacturing</span>
+                <h1 class="text-xl font-black tracking-tighter">DS MEX2 | <span class="text-blue-400">INVENTARIO SAME DAY</span></h1>
+            </div>
+            <div id="reloj" class="font-mono text-xs opacity-60"></div>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- PANEL DE OPERACIÓN -->
+        <div class="lg:col-span-4 space-y-6">
+            <div class="bg-white p-6 rounded-2xl shadow-xl border border-slate-200">
+                <h2 class="text-sm font-black text-slate-400 uppercase mb-6 tracking-widest text-center">Configuración de Flujo</h2>
+                
+                <!-- SELECTOR DE MODO (CRÍTICO PARA SALIDAS) -->
+                <div class="grid grid-cols-3 gap-2 mb-6">
+                    <button onclick="setModo('ENTRADA')" id="btn-ent" class="modo-btn p-3 rounded-xl border-2 border-green-500 bg-green-50 text-green-700 font-bold flex flex-col items-center gap-1 transition-all">
+                        <span class="material-icons text-sm">login</span><span class="text-[10px]">ENTRADA</span>
+                    </button>
+                    <button onclick="setModo('SALIDA')" id="btn-sal" class="modo-btn p-3 rounded-xl border-2 border-slate-200 text-slate-400 font-bold flex flex-col items-center gap-1 transition-all">
+                        <span class="material-icons text-sm">logout</span><span class="text-[10px]">SALIDA</span>
+                    </button>
+                    <button onclick="setModo('ASIGNAR')" id="btn-asig" class="modo-btn p-3 rounded-xl border-2 border-slate-200 text-slate-400 font-bold flex flex-col items-center gap-1 transition-all">
+                        <span class="material-icons text-sm">assignment</span><span class="text-[10px]">ASIGNAR</span>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div id="campo-pedido" class="hidden animate-pulse">
+                        <label class="text-[10px] font-bold text-indigo-600 uppercase">NÚMERO DE PEDIDO / ORDEN</label>
+                        <input type="text" id="pedido-input" class="w-full p-3 bg-indigo-50 border-2 border-indigo-200 rounded-xl focus:border-indigo-500 outline-none font-bold" placeholder="Escriba el ID del Pedido">
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Escaneo de UPC</label>
+                        <input type="text" id="upc-input" class="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-xl focus:border-blue-500 outline-none text-xl font-mono" placeholder="Esperando escaneo..." autofocus>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Ubicación Actual</label>
+                        <select id="ubic-input" class="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none font-bold text-slate-700">
+                            <option value="REC-MUELLE">REC-MUELLE (Entrada)</option>
+                            <option value="RACK-A1">RACK-A1 (Almacén)</option>
+                            <option value="RACK-B1">RACK-B1 (Almacén)</option>
+                            <option value="ZONA-PICKING">ZONA-PICKING (Salidas)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Cantidad</label>
+                        <input type="number" id="cant-input" value="1" min="1" class="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold">
+                    </div>
+
+                    <button onclick="ejecutarOperacion()" id="btn-accion" class="w-full p-5 bg-green-600 text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-green-200 transition-all uppercase tracking-tighter">
+                        Confirmar Entrada
+                    </button>
+                </div>
+            </div>
+            
+            <button onclick="exportarCSV()" class="w-full p-3 text-[10px] font-bold text-slate-400 border-2 border-dashed border-slate-300 rounded-xl hover:bg-white transition-all">
+                DESCARGAR BASE DE DATOS (CSV)
+            </button>
+        </div>
+
+        <!-- LISTADOS -->
+        <div class="lg:col-span-8 space-y-6">
+            <!-- TABLA DE INVENTARIO -->
+            <div class="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200">
+                <div class="p-5 bg-slate-50 border-b flex justify-between items-center">
+                    <h3 class="font-black text-xs text-slate-500 uppercase tracking-widest">Existencias en Rack</h3>
+                    <span id="badge-total" class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-[10px] font-bold">0 SKUs</span>
+                </div>
+                <div class="overflow-x-auto max-h-60">
+                    <table class="w-full text-left">
+                        <thead class="text-[10px] font-black text-slate-400 bg-white sticky top-0">
+                            <tr>
+                                <th class="p-4">UPC / PRODUCTO</th>
+                                <th class="p-4">UBICACIÓN</th>
+                                <th class="p-4">SALDO</th>
+                                <th class="p-4 text-right">ESTADO</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-stock" class="divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TABLA DE ASIGNACIONES (NUEVO) -->
+            <div id="panel-asignaciones" class="bg-indigo-900 rounded-3xl shadow-xl overflow-hidden text-white border-4 border-indigo-200">
+                <div class="p-5 border-b border-indigo-800">
+                    <h3 class="font-black text-xs uppercase tracking-widest flex items-center gap-2">
+                        <span class="material-icons text-amber-400">local_shipping</span> Pedidos en Preparación
+                    </h3>
+                </div>
+                <div class="overflow-x-auto max-h-60">
+                    <table class="w-full text-left text-sm">
+                        <thead class="text-[10px] font-black text-indigo-300 uppercase">
+                            <tr>
+                                <th class="p-4">PEDIDO ID</th>
+                                <th class="p-4">UPC ASIGNADO</th>
+                                <th class="p-4 text-right">UNIDADES</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-pedidos" class="divide-y divide-indigo-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let logs = JSON.parse(localStorage.getItem('wms_v2_logs')) || [];
+        let modoActual = 'ENTRADA';
+
+        function setModo(modo) {
+            modoActual = modo;
+            // Estilos de botones
+            document.querySelectorAll('.modo-btn').forEach(btn => {
+                btn.classList.replace('border-green-500', 'border-slate-200');
+                btn.classList.replace('bg-green-50', 'bg-transparent');
+                btn.classList.replace('text-green-700', 'text-slate-400');
+                btn.classList.replace('border-red-500', 'border-slate-200');
+                btn.classList.replace('bg-red-50', 'bg-transparent');
+                btn.classList.replace('text-red-700', 'text-slate-400');
+                btn.classList.replace('border-indigo-500', 'border-slate-200');
+                btn.classList.replace('bg-indigo-50', 'bg-transparent');
+                btn.classList.replace('text-indigo-700', 'text-slate-400');
+            });
+
+            const config = {
+                'ENTRADA': { btn: 'btn-ent', color: 'green', text: 'Confirmar Entrada', showPedido: false },
+                'SALIDA': { btn: 'btn-sal', color: 'red', text: 'Confirmar Salida', showPedido: false },
+                'ASIGNAR': { btn: 'btn-asig', color: 'indigo', text: 'Vincular a Pedido', showPedido: true }
+            };
+
+            const sel = config[modo];
+            const target = document.getElementById(sel.btn);
+            target.classList.replace('border-slate-200', `border-${sel.color}-500`);
+            target.classList.replace('text-slate-400', `text-${sel.color}-700`);
+            target.classList.add(`bg-${sel.color}-50`);
+
+            document.getElementById('btn-accion').innerText = sel.text;
+            document.getElementById('btn-accion').className = `w-full p-5 text-white rounded-2xl font-black text-lg shadow-lg transition-all uppercase tracking-tighter bg-${sel.color}-600`;
+            
+            document.getElementById('campo-pedido').classList.toggle('hidden', !sel.showPedido);
+            document.getElementById('upc-input').focus();
+        }
+
+        function ejecutarOperacion() {
+            const upc = document.getElementById('upc-input').value.trim();
+            const ubic = document.getElementById('ubic-input').value;
+            const cant = parseInt(document.getElementById('cant-input').value);
+            const pedido = document.getElementById('pedido-input').value.trim();
+
+            if (!upc) return;
+            if (modoActual === 'ASIGNAR' && !pedido) return alert("Ingrese ID de Pedido");
+
+            // Validar Stock
+            if (modoActual !== 'ENTRADA') {
+                const disponible = calcularStock(upc, ubic);
+                if (disponible < cant) return alert(`STOCK INSUFICIENTE. Disponible: ${disponible}`);
+            }
+
+            logs.unshift({
+                timestamp: new Date().toLocaleString(),
+                tipo: modoActual,
+                upc, ubic, cant, pedido
+            });
+
+            localStorage.setItem('wms_v2_logs', JSON.stringify(logs));
+            document.getElementById('upc-input').value = "";
+            document.getElementById('upc-input').focus();
+            actualizarUI();
+        }
+
+        function calcularStock(upc, ubic) {
+            return logs
+                .filter(l => l.upc === upc && l.ubic === ubic)
+                .reduce((acc, l) => acc + (l.tipo === 'ENTRADA' ? l.cant : -l.cant), 0);
+        }
+
+        function actualizarUI() {
+            const stockMap = {};
+            const pedidosMap = [];
+
+            logs.forEach(l => {
+                // Inventario
+                const key = `${l.upc}|${l.ubic}`;
+                const val = l.tipo === 'ENTRADA' ? l.cant : -l.cant;
+                stockMap[key] = (stockMap[key] || 0) + val;
+
+                // Pedidos
+                if(l.tipo === 'ASIGNAR') pedidosMap.push(l);
+            });
+
+            // Render Stock
+            document.getElementById('tabla-stock').innerHTML = Object.entries(stockMap)
+                .filter(([_, saldo]) => saldo !== 0)
+                .map(([key, saldo]) => {
+                    const [u, b] = key.split('|');
+                    return `<tr class="text-xs">
+                        <td class="p-4 font-mono font-bold">${u}</td>
+                        <td class="p-4 font-bold text-blue-500">${b}</td>
+                        <td class="p-4 font-black text-lg">${saldo}</td>
+                        <td class="p-4 text-right"><span class="w-2 h-2 rounded-full inline-block ${saldo < 5 ? 'bg-red-500' : 'bg-green-500'}"></span></td>
+                    </tr>`;
+                }).join('');
+
+            // Render Pedidos
+            document.getElementById('tabla-pedidos').innerHTML = pedidosMap.map(p => `
+                <tr class="border-b border-indigo-800/50">
+                    <td class="p-4 font-black text-amber-400">#${p.pedido}</td>
+                    <td class="p-4 font-mono text-[11px]">${p.upc}</td>
+                    <td class="p-4 text-right font-bold">${p.cant}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('badge-total').innerText = `${Object.keys(stockMap).length} SKUs`;
+        }
+
+        function exportarCSV() {
+            let csv = "Fecha,Tipo,UPC,Ubicacion,Cantidad,PedidoID\n";
+            logs.forEach(l => csv += `${l.timestamp},${l.tipo},${l.upc},${l.ubic},${l.cant},${l.pedido}\n`);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = window.URL.createObjectURL(blob);
+            a.download = "Auditoria_WMS.csv";
+            a.click();
+        }
+
+        setInterval(() => document.getElementById('reloj').innerText = new Date().toLocaleString(), 1000);
+        document.getElementById('upc-input').addEventListener('keypress', (e) => { if(e.key === 'Enter') ejecutarOperacion(); });
+        actualizarUI();
+    </script>
+</body>
+</html>
